@@ -1,0 +1,32 @@
+<section class="search-hero" aria-labelledby="search-title">
+  <div class="hero-main">
+    <h1 id="search-title">缩写词典<span class="title-stop" aria-hidden="true">.</span></h1>
+    <p class="lede">输入单个缩写，或把连写的字母拆开查。</p>
+    <form id="lookup-form" class="search-form" role="search">
+      <label class="sr-only" for="query">待查询的缩写</label>
+      <span class="magnifier" aria-hidden="true"></span>
+      <input type="search" id="query" name="q" placeholder="输入缩写，如 nsbsnlk" required autocomplete="off" autocapitalize="none" spellcheck="false">
+      <button class="primary search-submit" type="submit">查询 <span aria-hidden="true">↵</span></button>
+    </form>
+  </div>
+  <aside class="specimen" aria-label="组合查询示例">
+    <div class="specimen-heading"><span>组合查询示例</span><span class="rule" aria-hidden="true"></span></div>
+    <div class="specimen-words" role="img" aria-label="n 表示你，sbs 表示是不是，nlk 表示奶龙king">
+      <div aria-hidden="true"><b>n</b><span>你</span></div>
+      <i aria-hidden="true">/</i>
+      <div aria-hidden="true"><b>sbs</b><span>是不是</span></div>
+      <i aria-hidden="true">/</i>
+      <div aria-hidden="true"><b>nlk</b><span>奶龙king</span></div>
+    </div>
+    <a class="specimen-link" id="try-example" href="/?q=nsbsnlk">试查 <code>nsbsnlk</code> <span aria-hidden="true">↗</span></a>
+  </aside>
+</section>
+<section class="results-section" aria-labelledby="results-title" id="results" aria-busy="false">
+  <div class="section-heading">
+    <h2 id="results-title">查询结果</h2>
+    <span class="small-meta" id="result-summary" role="status"></span>
+  </div>
+  <div id="result-content">
+    <div class="empty"><span class="empty-book" aria-hidden="true"><i></i><i></i></span><p>输入缩写，释义将在这里展开。</p></div>
+  </div>
+</section>

@@ -1,0 +1,120 @@
+name: Verify and publish NLang
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: [self-hosted, linux]
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: nlang
+          POSTGRES_USER: nlang
+          POSTGRES_PASSWORD: ci-postgres
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U nlang -d nlang"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run frontend tests
+        run: |
+          docker run --rm -v "$PWD/frontend:/src:ro" -w /src node:24-alpine npm test
+      - name: Run Go tests against PostgreSQL
+        env:
+          NETWORK: ${{ job.services.postgres.network }}
+          NLANG_TEST_POSTGRES_DSN: postgres://nlang:ci-postgres@postgres/nlang?sslmode=disable
+        run: |
+          docker run --rm --network "$NETWORK" -v "$PWD:/src:ro" -w /src -e NLANG_TEST_POSTGRES_DSN \
+            -e CGO_ENABLED=0 golang:1.26-alpine go test -mod=readonly -count=1 ./...
+
+  build:
+    needs: test
+    runs-on: [self-hosted, linux]
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: nlang
+          POSTGRES_USER: nlang
+          POSTGRES_PASSWORD: ci-postgres
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U nlang -d nlang"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      IMAGE: nlang-ci:${{ github.run_id }}-${{ github.run_attempt }}
+      APP: nlang-ci-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v3
+      - name: Build and exercise the runtime image
+        env:
+          NETWORK: ${{ job.services.postgres.network }}
+          NLANG_ADMIN_PASSWORD: ci-admin-password
+          PGPASSWORD: ci-postgres
+        run: |
+          docker buildx build --load -t "$IMAGE" .
+          docker run -d --name "$APP" --network "$NETWORK" --network-alias nlang \
+            -e PGHOST=postgres -e PGPASSWORD -e NLANG_ADMIN_PASSWORD "$IMAGE"
+          for attempt in $(seq 1 45); do
+            status=$(docker inspect --format '{{.State.Health.Status}}' "$APP")
+            if [ "$status" = healthy ]; then break; fi
+            if [ "$status" = unhealthy ]; then exit 1; fi
+            sleep 1
+          done
+          test "$status" = healthy
+          docker run --rm -i --network "$NETWORK" -e NLANG_ADMIN_PASSWORD \
+            -e NLANG_SMOKE_URL=http://nlang:8080 node:24-alpine node --input-type=module < .github/scripts/smoke.mjs
+      - name: Show application logs on failure
+        if: failure()
+        run: docker logs "$APP"
+      - name: Remove temporary image and container
+        if: always()
+        run: |
+          docker rm -f "$APP" 2>/dev/null || true
+          docker image rm "$IMAGE" 2>/dev/null || true
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: [self-hosted, linux]
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/metadata-action@v5
+        id: meta
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=ref,event=tag
+            type=raw,value=latest
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}

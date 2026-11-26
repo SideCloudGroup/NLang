@@ -1,0 +1,33 @@
+services:
+  nlang:
+    build: .
+    image: ghcr.io/sidecloudgroup/nlang:latest
+    ports:
+      - "13792:8080"
+    environment:
+      PGHOST: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      NLANG_ADMIN_PASSWORD: ${NLANG_ADMIN_PASSWORD:-}
+      NLANG_COOKIE_SECURE: "${NLANG_COOKIE_SECURE:-false}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: nlang
+      POSTGRES_USER: nlang
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - nlang-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "nlang", "-d", "nlang"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+volumes:
+  nlang-db:

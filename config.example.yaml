@@ -1,0 +1,9 @@
+http_server:
+  pprof:
+    enabled: false
+
+dao:
+  database:
+    default:
+      driver: postgres
+      dsn: "user=nlang dbname=nlang sslmode=disable"

@@ -1,0 +1,66 @@
+<div id="admin-status" class="notice" role="status">正在检查登录状态…</div>
+<section class="login-area" id="login-view" hidden>
+  <h1>后台登录<span class="title-stop" aria-hidden="true">.</span></h1>
+  <p class="lede">登录管理员账号，维护词库中的缩写与释义。</p>
+  <form id="login-form" class="panel login-form">
+    <div class="field"><label for="username">用户名</label><input id="username" name="username" required autocomplete="username" autocapitalize="none" spellcheck="false"></div>
+    <div class="field"><label for="password">密码</label><input id="password" type="password" name="password" required autocomplete="current-password"></div>
+    <p class="form-message error" id="login-error" role="alert" hidden></p>
+    <button class="primary" type="submit">登录</button>
+  </form>
+</section>
+<section class="manage-area" id="manage-view" hidden>
+  <div class="manage-heading">
+    <div><h1>词条管理<span class="title-stop" aria-hidden="true">.</span></h1><p class="lede" id="signed-in"></p></div>
+    <div class="account-actions">
+      <button type="button" class="text-button" id="change-password">修改密码</button>
+      <button type="button" class="secondary" id="logout">退出登录</button>
+    </div>
+  </div>
+  <section aria-labelledby="entries-title">
+    <div class="section-heading manage-toolbar">
+      <h2 id="entries-title">词条列表</h2>
+      <button type="button" class="primary" id="add-entry"><span aria-hidden="true">＋</span> 新增词条</button>
+    </div>
+    <form class="filter-form" id="filter-form" role="search" aria-label="筛选词条">
+      <label class="sr-only" for="filter">按缩写或释义筛选</label>
+      <input id="filter" type="search" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="按缩写或释义筛选">
+      <button class="secondary" type="submit">筛选</button>
+      <button class="text-button" type="button" id="reset-filter" hidden>清除筛选</button>
+    </form>
+    <p class="form-message" role="status" id="list-message"></p>
+    <div class="entries-list" id="entries-list"></div>
+    <div class="pager" id="pager" hidden>
+      <button type="button" class="secondary" id="prev-page">上一页</button>
+      <span class="small-meta" id="page-number"></span>
+      <button type="button" class="secondary" id="next-page">下一页</button>
+    </div>
+  </section>
+</section>
+<dialog id="password-dialog" aria-labelledby="password-title">
+  <form id="password-form">
+    <h2 id="password-title">修改密码</h2>
+    <div class="field"><label for="current-password">当前密码</label><input id="current-password" type="password" required autocomplete="current-password"></div>
+    <div class="field"><label for="new-password">新密码</label><input id="new-password" type="password" required autocomplete="new-password" aria-describedby="password-help"></div>
+    <p class="small-meta" id="password-help">新密码长度为 12–72 字节。修改后，所有设备需重新登录。</p>
+    <p class="form-message error" id="password-error" role="alert" hidden></p>
+    <div class="actions"><button type="button" class="secondary" data-close>取消</button><button type="submit" class="primary">修改密码</button></div>
+  </form>
+</dialog>
+<dialog id="entry-dialog" aria-labelledby="editor-title">
+  <form id="entry-form">
+    <h2 id="editor-title"></h2>
+    <div class="field"><label for="entry-abbr">缩写</label><input id="entry-abbr" required autocomplete="off" autocapitalize="none" spellcheck="false"></div>
+    <div class="field"><label for="entry-value">释义</label><textarea id="entry-value" required rows="3"></textarea></div>
+    <p class="form-message error" id="entry-error" role="alert" hidden></p>
+    <div class="actions"><button type="button" class="secondary" data-close>取消</button><button type="submit" class="primary">保存</button></div>
+  </form>
+</dialog>
+<dialog id="delete-dialog" aria-labelledby="delete-title">
+  <form id="delete-form">
+    <h2 id="delete-title">删除词条？</h2>
+    <p class="dialog-description" id="delete-target"></p>
+    <p class="form-message error" id="delete-error" role="alert" hidden></p>
+    <div class="actions"><button type="button" class="secondary" data-close autofocus>取消</button><button type="submit" class="danger">删除</button></div>
+  </form>
+</dialog>

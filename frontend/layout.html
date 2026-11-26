@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f7f2">
+  <title>{{title}} · NLang</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script type="module" src="/assets/{{script}}.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="/" aria-label="NLang 首页"><span class="bookmark" aria-hidden="true"><i></i><i></i></span>NLang</a>
+      <nav aria-label="主导航">
+        <a href="/" {{search-current}}>查词</a>
+        <a href="/admin/" {{admin-current}}>管理后台 <span aria-hidden="true">↗</span></a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="main">
+    <noscript><p class="notice error">请启用 JavaScript 以使用查询和管理功能。</p></noscript>
+    {{content}}
+  </main>
+</body>
+</html>

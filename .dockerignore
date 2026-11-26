@@ -1,0 +1,11 @@
+.git
+.github
+.nlang-qa
+docs
+.env
+.env.*
+config.yaml
+**/node_modules
+frontend/dist
+*.exe
+*.test
