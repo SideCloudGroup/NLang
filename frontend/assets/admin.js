@@ -1,5 +1,5 @@
 import { ApiError, element, errorText, request } from "./api.js";
-import { candidatePanel } from "./admin-candidates.js";
+import { derivedPanel } from "./admin-candidates.js";
 import { setupAccounts } from "./admin-accounts.js";
 
 const byId = id => document.getElementById(id);
@@ -26,7 +26,7 @@ function message(node, text, isError = false) {
 }
 
 function showLogin(reason = "") {
-  candidates.reset();
+  derived.reset();
   currentUsername = "";
   if (byId("accounts-dialog").open) byId("accounts-dialog").close();
   listRequest?.abort();
@@ -127,7 +127,7 @@ async function loadEntries(feedback = "") {
 }
 
 function showManager(user) {
-  candidates.reset();
+  derived.reset();
   currentUsername = user.username;
   status.hidden = true;
   login.hidden = true;
@@ -261,7 +261,7 @@ byId("password-form").addEventListener("submit", event => {
   });
 });
 
-const candidates = candidatePanel(byId("candidate-panel"), hasExpired, loadEntries);
+const derived = derivedPanel(byId("candidate-panel"));
 
 byId("entry-form").addEventListener("submit", event => {
   event.preventDefault();
@@ -276,7 +276,7 @@ byId("entry-form").addEventListener("submit", event => {
       await request("dictionary/update", { body: { id: selected.id, abbr, value } });
       return "已保存更改";
     }
-    await candidates.create({ abbr, value });
+    await derived.create({ abbr, value });
     return "已新增词条";
   });
 });

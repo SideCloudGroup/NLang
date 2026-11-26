@@ -7,10 +7,100 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/SideCloudGroup/NLang/app/model"
 	"github.com/lib/pq"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
+
+func TestPostgresReconcileSavedEntry(t *testing.T) {
+	ctx := t.Context()
+	db := isolatedSchemaDB(t, ctx)
+	svc := NewDictionaryService(db)
+	// Simulate imported or previously stored entries that bypassed derivation.
+	save := func(abbr, value string) model.Entry {
+		t.Helper()
+		entry := model.Entry{Abbr: abbr, Value: value}
+		if err := db.Create(&entry).Error; err != nil {
+			t.Fatal(err)
+		}
+		if err := db.First(&entry, entry.ID).Error; err != nil {
+			t.Fatal(err)
+		}
+		return entry
+	}
+	first := save("zzdxl", "这种的想了")
+	empty := func(id int64) {
+		t.Helper()
+		result, err := svc.ReconcileEntry(ctx, id)
+		if err != nil || result.Derived == nil || len(result.Derived) != 0 || result.Candidates == nil || len(result.Candidates) != 0 {
+			t.Fatalf("expected empty arrays, got %+v, %v", result, err)
+		}
+	}
+	empty(first.ID)
+	second := save("zzdmb", "这真得买吧")
+	result, err := svc.ReconcileEntry(ctx, first.ID)
+	want := []model.EntryCandidate{{
+		Abbr: "z", Value: "这", SourceCount: 2,
+		Sources: []model.EntrySource{entrySource(first), entrySource(second)},
+	}}
+	if err != nil || result.ID != first.ID || !result.UpdatedAt.Equal(first.UpdatedAt) || !reflect.DeepEqual(result.Derived, want) {
+		t.Fatalf("unexpected reconciliation %+v, %v", result, err)
+	}
+	if matches, err := svc.Lookup(ctx, "z", 5, 0); err != nil || len(matches) != 1 || matches[0].Value != "这" {
+		t.Fatalf("missing stored short word: %+v, %v", matches, err)
+	}
+	empty(first.ID)
+	empty(second.ID)
+	if err := svc.Delete(ctx, second.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.ReconcileEntry(ctx, second.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("deleted entry: %v", err)
+	}
+	if _, err := svc.ReconcileEntry(ctx, 0); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("invalid entry id: %v", err)
+	}
+}
+
+func TestPostgresStoresAllDerivedWords(t *testing.T) {
+	ctx := t.Context()
+	db := isolatedSchemaDB(t, ctx)
+	svc := NewDictionaryService(db)
+	han := []rune("一丁七万丈三上下不与丐丑专且丕世丘丙业丛东丝丞丢两严並丧个丫中丰串临丸丹为主丽举")
+	var sources []model.Entry
+	for _, ch := range han {
+		sources = append(sources, model.Entry{Abbr: "ax", Value: string(ch) + "外"})
+	}
+	if err := db.Create(&sources).Error; err != nil {
+		t.Fatal(err)
+	}
+	result, err := svc.CreateWithCandidates(ctx, strings.Repeat("a", len(han)), string(han))
+	if err != nil || len(result.Derived) != len(han) || result.Candidates == nil || len(result.Candidates) != 0 {
+		t.Fatalf("did not report all %d derived words: %+v, %v", len(han), result, err)
+	}
+	matches, err := svc.Lookup(ctx, "a", 100, 0)
+	if err != nil || len(matches) != len(han) {
+		t.Fatalf("stored %d of %d words: %v", len(matches), len(han), err)
+	}
+}
+
+func TestPostgresDerivesOnlyFromOriginal(t *testing.T) {
+	ctx := t.Context()
+	db := isolatedSchemaDB(t, ctx)
+	svc := NewDictionaryService(db)
+	sources := []model.Entry{{Abbr: "xabz", Value: "前甲乙末"}, {Abbr: "ybcy", Value: "前乙丙末"}}
+	if err := db.Create(&sources).Error; err != nil {
+		t.Fatal(err)
+	}
+	result, err := svc.CreateWithCandidates(ctx, "abcd", "甲乙丙丁")
+	if err != nil || len(result.Derived) != 2 || result.Derived[0].Abbr != "ab" || result.Derived[1].Abbr != "bc" {
+		t.Fatalf("unexpected direct derivations: %+v, %v", result.Derived, err)
+	}
+	if matches, err := svc.Lookup(ctx, "b", 5, 0); err != nil || len(matches) != 0 {
+		t.Fatalf("unexpected recursive derivation: %+v, %v", matches, err)
+	}
+}
 
 func TestSegmentPaths(t *testing.T) {
 	tests := []struct {

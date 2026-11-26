@@ -1,9 +1,44 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { appendFile, cp, mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
+import { promisify } from "node:util";
 import { ApiError, request } from "./assets/api.js";
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
+
+test("build versions both pages and their module graphs when only a transitive dependency changes", async t => {
+  const root = await mkdtemp(join(tmpdir(), "nlang-assets-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  for (const input of ["build.mjs", "layout.html", "pages", "assets"]) {
+    await cp(new URL("./" + input, import.meta.url), join(root, input), { recursive: true });
+  }
+  const built = path => readFile(join(root, "dist", path), "utf8");
+  async function build() {
+    await promisify(execFile)(process.execPath, [join(root, "build.mjs")]);
+    const admin = await built("admin/index.html");
+    const version = admin.match(/src="\/assets\/([a-f0-9]{64})\/admin\.js"/)?.[1];
+    assert.ok(version, "admin page must reference a versioned module");
+    const prefix = "/assets/" + version + "/";
+    const search = await built("index.html");
+    assert.ok(search.includes('src="' + prefix + 'search.js"'));
+    for (const html of [admin, search]) assert.ok(html.includes('href="' + prefix + 'styles.css"'));
+    for (const name of ["admin.js", "search.js", "admin-accounts.js", "api.js", "styles.css"]) {
+      const original = await readFile(join(root, "assets", name), "utf8");
+      assert.equal(await built(prefix + name), original);
+      assert.equal(await built("assets/" + name), original, "legacy URL must remain available");
+    }
+    assert.match(await built(prefix + "admin.js"), /from "\.\/admin-accounts\.js"/);
+    assert.match(await built(prefix + "admin-accounts.js"), /from "\.\/api\.js"/);
+    return version;
+  }
+  const first = await build();
+  assert.equal(await build(), first, "unchanged source must have a stable URL");
+  await appendFile(join(root, "assets", "api.js"), "\n// changed dependency\n");
+  assert.notEqual(await build(), first, "updating a leaf must change both pages' module and CSS URLs");
+});
 
 test("public and admin pages reference existing controls and assets", async () => {
   const layout = await read("./layout.html");

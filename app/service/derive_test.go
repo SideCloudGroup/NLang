@@ -103,7 +103,7 @@ func TestDeriveCountsDistinctSourcesAfterSampleLimit(t *testing.T) {
 	}
 }
 
-func TestDeriveCapsCandidatesAfterSorting(t *testing.T) {
+func TestDeriveRanksAllCandidates(t *testing.T) {
 	han := []rune("一丁七万丈三上下不与丐丑专且丕世丘丙业丛东丝丞丢两严並丧个丫中丰串临丸丹为主丽举")
 	d := NewCandidateDeriver(model.Entry{ID: 100, Abbr: strings.Repeat("a", len(han)), Value: string(han)})
 	for i, ch := range han {
@@ -111,7 +111,7 @@ func TestDeriveCapsCandidatesAfterSorting(t *testing.T) {
 	}
 	d.Add(model.Entry{ID: 80, Abbr: "ay", Value: "举末"})
 	got := d.Candidates()
-	if len(got) != maxDerivedCandidates || got[0].Value != "举" || got[0].SourceCount != 3 {
+	if len(got) != len(han) || got[0].Value != "举" || got[0].SourceCount != 3 {
 		t.Fatalf("unexpected ranked results: %+v", got)
 	}
 	for i := 2; i < len(got); i++ {

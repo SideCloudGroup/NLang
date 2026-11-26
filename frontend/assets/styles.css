@@ -129,12 +129,9 @@ h2 { font-size: 23px; line-height: 1.4; letter-spacing: -.05em; }
 .manage-toolbar { border-bottom: 0; }
 .candidate-panel { padding: 16px 20px; margin-bottom: 20px; overflow-wrap: anywhere; }
 .candidate-list { list-style: none; margin: 0; padding: 0; }
-.candidate-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 6px 12px; padding: 12px 0; border-top: 1px solid var(--line); }
-.candidate-row button { grid-column: 2; grid-row: 1 / span 2; }
-.candidate-row details { grid-column: 1; color: var(--muted); font-size: 14px; }
+.candidate-row { display: grid; gap: 6px; padding: 12px 0; border-top: 1px solid var(--line); }
+.candidate-row details { color: var(--muted); font-size: 14px; }
 .candidate-row summary { cursor: pointer; }
-.candidate-row .error { grid-column: 1 / -1; }
-.candidate-row .error:empty { display: none; }
 .candidate-pair, .candidate-sources li { white-space: pre-wrap; }
 .candidate-pair code { color: var(--blue); font-weight: 650; }
 .candidate-sources { margin: 8px 0 0; padding-inline-start: 20px; }

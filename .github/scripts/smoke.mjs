@@ -18,7 +18,12 @@ for (const path of ["/healthz", "/readyz", "/", "/admin/"]) {
   assert.equal(response.status, 200, path);
   if (path === "/" || path === "/admin/") {
     assert.match(response.headers.get("content-type"), /text\/html/);
-    assert.match(await response.text(), /NLang/i);
+    assert.equal(response.headers.get("cache-control"), "no-cache");
+    const html = await response.text();
+    assert.match(html, /NLang/i);
+    const entry = html.match(/src="(\/assets\/[^/"]+\/[^/"]+\.js)"/);
+    assert.ok(entry, "page must load a versioned script");
+    assert.equal((await request(entry[1])).status, 200);
   }
 }
 
@@ -67,13 +72,17 @@ const { data: { token } } = await tokenLogin.json();
 const first = await request(dictionary + "create", { abbr: "zzdxl", value: "这种的想了" }, cookie);
 assert.equal(first.status, 201);
 const second = await callTool("create_entry", { abbr: "zzdmb", value: "这真得买吧" }, token);
-const suggested = (await second.json()).result.structuredContent.candidates;
-assert.deepEqual(suggested.map(({ abbr, value, source_count }) => [abbr, value, source_count]), [["z", "这", 2]]);
-assert.deepEqual(suggested[0].sources.map(s => s.abbr).sort(), ["zzdmb", "zzdxl"]);
-const lookup = () => request(dictionary + "lookup?abbr=z").then(response => response.json());
-assert.deepEqual((await lookup()).data, []);
-assert.equal((await request(dictionary + "create", { abbr: "z", value: "这" }, cookie)).status, 201);
-assert.equal((await lookup()).data[0].value, "这");
+const saved = (await second.json()).result.structuredContent;
+assert.deepEqual(saved.derived.map(({ abbr, value, source_count }) => [abbr, value, source_count]), [["z", "这", 2]]);
+assert.deepEqual(saved.derived[0].sources.map(s => s.abbr).sort(), ["zzdmb", "zzdxl"]);
+const lookup = async abbr => (await (await request(dictionary + "lookup?abbr=" + abbr)).json()).data;
+assert.deepEqual((await lookup("z")).map(row => row.value), ["这"]);
+
+// Plain HTTP callers get the same writes without a browser or a confirmation request.
+for (const [abbr, value] of [["hbd", "湖北东"], ["hbn", "湖北南"]]) {
+  assert.equal((await request(dictionary + "create", { abbr, value }, cookie)).status, 201);
+}
+assert.deepEqual((await lookup("hb")).map(row => row.value), ["湖北"]);
 
 const admins = "/api/v1/admins";
 const colleague = { username: "editor", password: "integration-test-password" };

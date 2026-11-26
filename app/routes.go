@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/SideCloudGroup/NLang/app/api"
@@ -60,7 +61,16 @@ func RegisterRoutes(server *chttp.Server, dao *cdao.DAO, dictionary *api.Diction
 	if err != nil {
 		return err
 	}
-	static := gin.WrapH(http.FileServerFS(files))
+	fileServer := http.FileServerFS(files)
+	static := func(c *gin.Context) {
+		// HTML and legacy asset URLs can change in place. Versioned assets
+		// keep the CDN's normal static-file caching policy.
+		asset, isAsset := strings.CutPrefix(c.Request.URL.Path, "/assets/")
+		if !isAsset || !strings.Contains(asset, "/") {
+			c.Header("Cache-Control", "no-cache")
+		}
+		fileServer.ServeHTTP(c.Writer, c.Request)
+	}
 	for _, path := range []string{"/", "/admin/", "/assets/*file"} {
 		router.GET(path, static)
 		router.HEAD(path, static)

@@ -28,6 +28,7 @@ type EntryCandidate struct {
 type CreateResult struct {
 	Entry
 	Candidates []EntryCandidate `json:"candidates"`
+	Derived    []EntryCandidate `json:"derived"`
 }
 
 type Page struct {

@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/SideCloudGroup/NLang/app/model"
+	"github.com/lib/pq"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -100,18 +101,44 @@ func (s *DictionaryService) List(ctx context.Context, query string, limit, offse
 }
 
 func (s *DictionaryService) Create(ctx context.Context, abbr, value string) (model.Entry, error) {
-	entry, err := entryFields(abbr, value)
-	if err != nil {
-		return model.Entry{}, err
-	}
-	err = s.db.WithContext(ctx).Create(&entry).Error
-	return entry, dictionaryWriteError(err)
+	result, err := s.CreateWithCandidates(ctx, abbr, value)
+	return result.Entry, err
 }
 
 func (s *DictionaryService) CreateWithCandidates(ctx context.Context, abbr, value string) (model.CreateResult, error) {
-	result := model.CreateResult{Candidates: []model.EntryCandidate{}}
+	entry, err := entryFields(abbr, value)
+	if err != nil {
+		return model.CreateResult{}, err
+	}
+	return s.writeDerived(ctx, func(tx *gorm.DB) (model.Entry, error) {
+		err := tx.Create(&entry).Error
+		return entry, dictionaryWriteError(err)
+	})
+}
+
+func (s *DictionaryService) ReconcileEntry(ctx context.Context, id int64) (model.CreateResult, error) {
+	if id <= 0 {
+		return model.CreateResult{}, fmt.Errorf("%w：词条 ID 应为正整数", ErrInvalid)
+	}
+	return s.writeDerived(ctx, func(tx *gorm.DB) (model.Entry, error) {
+		var entry model.Entry
+		err := tx.Clauses(clause.Locking{Strength: "SHARE"}).Take(&entry, id).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return entry, ErrNotFound
+		}
+		return entry, err
+	})
+}
+
+func (s *DictionaryService) writeDerived(ctx context.Context, original func(*gorm.DB) (model.Entry, error)) (model.CreateResult, error) {
+	result := model.CreateResult{Candidates: []model.EntryCandidate{}, Derived: []model.EntryCandidate{}}
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		entry, err := NewDictionaryService(tx).Create(ctx, abbr, value)
+		// Lock before touching the original row: another writer may be deriving that
+		// same word. READ COMMITTED sees its changes once we acquire the lock.
+		if err := tx.Exec("SELECT pg_advisory_xact_lock(724280140137)").Error; err != nil {
+			return err
+		}
+		entry, err := original(tx)
 		if err != nil {
 			return err
 		}
@@ -120,34 +147,70 @@ func (s *DictionaryService) CreateWithCandidates(ctx context.Context, abbr, valu
 		if !deriver.Eligible() {
 			return nil
 		}
-		// Concurrent additions can support each other. Under READ COMMITTED the
-		// second scan sees the first committed entry after acquiring this lock.
-		if err := tx.Exec("SELECT pg_advisory_xact_lock(724280140137)").Error; err != nil {
+		if err := scanCandidateSources(tx, deriver); err != nil {
 			return err
 		}
-		// Eligible meanings consist only of Han characters, so this character
-		// class is literal. Every supporting entry shares at least one of them.
-		rows, err := tx.Model(&model.Entry{}).Select("id, abbr, value").
-			Where("id <> ? AND char_length(abbr) = char_length(value) AND value ~ ?", entry.ID, "["+entry.Value+"]").
-			Order("id").Rows()
-		if err != nil {
+		result.Derived, err = insertDerived(tx, deriver.Candidates())
+		return err
+	}, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
+	if err != nil {
+		return model.CreateResult{}, err
+	}
+	return result, nil
+}
+
+func insertDerived(tx *gorm.DB, candidates []model.EntryCandidate) ([]model.EntryCandidate, error) {
+	if len(candidates) == 0 {
+		return candidates, nil
+	}
+	abbrs := make([]string, len(candidates))
+	values := make([]string, len(candidates))
+	for i, candidate := range candidates {
+		abbrs[i], values[i] = candidate.Abbr, candidate.Value
+	}
+	// Insert from the original scan once, without deriving again from its output.
+	type pair struct{ Abbr, Value string }
+	var inserted []pair
+	err := tx.Raw(`
+		INSERT INTO entries (abbr, value)
+		SELECT term.abbr, term.value FROM unnest(?::text[], ?::text[]) AS term(abbr, value)
+		ON CONFLICT (abbr, value) DO NOTHING RETURNING abbr, value`, pq.Array(abbrs), pq.Array(values)).
+		Scan(&inserted).Error
+	if err != nil {
+		return nil, err
+	}
+	stored := make(map[pair]bool, len(inserted))
+	for _, term := range inserted {
+		stored[term] = true
+	}
+	derived := make([]model.EntryCandidate, 0, len(inserted))
+	for _, candidate := range candidates {
+		if stored[pair{candidate.Abbr, candidate.Value}] {
+			derived = append(derived, candidate)
+		}
+	}
+	return derived, nil
+}
+
+func scanCandidateSources(tx *gorm.DB, deriver *CandidateDeriver) error {
+	// Eligible meanings consist only of Han characters, so this character
+	// class is literal. Every supporting entry shares at least one of them.
+	entry := deriver.entry
+	rows, err := tx.Model(&model.Entry{}).Select("id, abbr, value").
+		Where("id <> ? AND char_length(abbr) = char_length(value) AND value ~ ?", entry.ID, "["+entry.Value+"]").
+		Order("id").Rows()
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var source model.Entry
+		if err := rows.Scan(&source.ID, &source.Abbr, &source.Value); err != nil {
 			return err
 		}
-		defer rows.Close()
-		for rows.Next() {
-			var source model.Entry
-			if err := rows.Scan(&source.ID, &source.Abbr, &source.Value); err != nil {
-				return err
-			}
-			deriver.Add(source)
-		}
-		if err := rows.Err(); err != nil {
-			return err
-		}
-		result.Candidates = deriver.Candidates()
-		return nil
-	})
-	return result, err
+		deriver.Add(source)
+	}
+	return rows.Err()
 }
 
 func (s *DictionaryService) Update(ctx context.Context, id int64, abbr, value string) (model.Entry, error) {

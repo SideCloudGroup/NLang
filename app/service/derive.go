@@ -9,10 +9,7 @@ import (
 	"github.com/SideCloudGroup/NLang/app/model"
 )
 
-const (
-	maxDerivedCandidates = 32
-	maxExistingExamples  = 3
-)
+const maxExistingExamples = 3
 
 type alignedWord struct {
 	han []rune
@@ -149,5 +146,5 @@ func (d *CandidateDeriver) Candidates() []model.EntryCandidate {
 			strings.Compare(a.Abbr, b.Abbr), strings.Compare(a.Value, b.Value),
 		)
 	})
-	return result[:min(len(result), maxDerivedCandidates)]
+	return result
 }
