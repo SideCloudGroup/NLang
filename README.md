@@ -20,9 +20,26 @@ docker compose ps
 
 打开 [查询页](http://localhost:13792/)，或到 [管理后台](http://localhost:13792/admin/) 用 `admin` 登录。新词库从空库开始，可在后台依次录入上面的三个词条并试查。数据保存在 Compose 的 `nlang-db` 卷中。
 
-首次启动会执行数据库迁移并创建管理员。之后可从后台改密，已有会话会立即失效。初始密码仅用于首次建号，可从 `.env` 中移除。在 HTTPS 入口后部署时，设置 `NLANG_COOKIE_SECURE=true` 并重新创建应用容器。浏览器会话使用 HttpOnly Cookie，有效期 24 小时。
+首次启动会执行数据库迁移。管理员表为空时，服务用 `NLANG_ADMIN_PASSWORD` 创建 `admin`。建号后可从 `.env` 移除该变量，已有管理员的登录和服务重启均使用数据库中的密码。在 HTTPS 入口后部署时，设置 `NLANG_COOKIE_SECURE=true` 并重新创建应用容器。浏览器会话使用 HttpOnly Cookie，有效期 24 小时。
+
+后台的「管理员管理」对所有管理员开放。每位管理员都可以添加或删除账号，系统至少保留一个管理员。每个人可在后台修改自己的密码。删除账号或修改密码会撤销该账号的浏览器会话和 API 令牌。
+
+忘记密码时，可从维护终端用一次性容器重置已有账号。以下 Bash 命令读取隐藏输入，并把新密码传给本次重置进程。将末尾的 `admin` 换成要重置的用户名。
+
+```bash
+read -rsp '新密码: ' NLANG_ADMIN_PASSWORD && echo
+export NLANG_ADMIN_PASSWORD
+docker compose run --rm --no-deps -e NLANG_ADMIN_PASSWORD nlang reset-password admin
+unset NLANG_ADMIN_PASSWORD
+```
 
 Go 进程在 `8080` 端口提供静态页面、HTTP API 和 MCP。Compose 默认把它映射到宿主机的 `13792`。`GET /healthz` 检查进程，`GET /readyz` 同时检查数据库连接。数据库不可用时，就绪检查返回 HTTP 503。
+
+## 加词时发现短词
+
+录入 `zzdxl → 这种的想了`，再录入 `zzdmb → 这真得买吧`，后台会建议 `z → 这`，并展示两个来源。选中收录后，短词即可用于查询和分词。后台、HTTP 新增接口和 MCP 的 `create_entry` 使用相同的推导规则。
+
+推导适用于可以逐字对齐的词条：缩写由英文字母组成，释义全是汉字，且字母数与汉字数相同。算法比较不同词条中连续相同的「字母、汉字」组合，已收录的缩写和释义会从候选中排除。其他格式仍可照常录入。
 
 ## 组合查询
 

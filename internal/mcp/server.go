@@ -14,7 +14,7 @@ import (
 type dictionary interface {
 	Lookup(context.Context, string, int, int) ([]model.Entry, error)
 	Segment(context.Context, string) (model.SegmentResult, error)
-	Create(context.Context, string, string) (model.Entry, error)
+	CreateWithCandidates(context.Context, string, string) (model.CreateResult, error)
 	Update(context.Context, int64, string, string) (model.Entry, error)
 	Delete(context.Context, int64) error
 }
@@ -83,8 +83,8 @@ func newServer(svc dictionary, writable bool) http.Handler {
 		return svc.Segment(ctx, in.Text)
 	})
 	if writable {
-		addTool(server, &sdk.Tool{Name: "create_entry", Description: "新增一条缩写和释义。"}, func(ctx context.Context, in entryInput) (model.Entry, error) {
-			return svc.Create(ctx, in.Abbr, in.Value)
+		addTool(server, &sdk.Tool{Name: "create_entry", Description: "新增一条缩写和释义，返回有其他词条佐证的候选短词。"}, func(ctx context.Context, in entryInput) (model.CreateResult, error) {
+			return svc.CreateWithCandidates(ctx, in.Abbr, in.Value)
 		})
 		addTool(server, &sdk.Tool{Name: "update_entry", Description: "按 ID 更新词条的缩写和释义，需提供两个字段。"}, func(ctx context.Context, in updateInput) (model.Entry, error) {
 			return svc.Update(ctx, in.ID, in.Abbr, in.Value)

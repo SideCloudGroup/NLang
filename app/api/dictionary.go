@@ -80,7 +80,7 @@ func (h *DictionaryHandler) Create(c *gin.Context) {
 	if !common.BindJSON(c, &input) {
 		return
 	}
-	entry, err := h.svc.Create(c.Request.Context(), input.Abbr, input.Value)
+	entry, err := h.svc.CreateWithCandidates(c.Request.Context(), input.Abbr, input.Value)
 	if err != nil {
 		respond(c, nil, err)
 		return

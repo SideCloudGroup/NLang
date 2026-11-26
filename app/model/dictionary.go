@@ -12,6 +12,24 @@ type Entry struct {
 
 func (Entry) TableName() string { return "entries" }
 
+type EntrySource struct {
+	ID    int64  `json:"id"`
+	Abbr  string `json:"abbr"`
+	Value string `json:"value"`
+}
+
+type EntryCandidate struct {
+	Abbr        string        `json:"abbr"`
+	Value       string        `json:"value"`
+	SourceCount int           `json:"source_count"`
+	Sources     []EntrySource `json:"sources"`
+}
+
+type CreateResult struct {
+	Entry
+	Candidates []EntryCandidate `json:"candidates"`
+}
+
 type Page struct {
 	Items []Entry `json:"items"`
 	Total int64   `json:"total"`

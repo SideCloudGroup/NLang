@@ -65,6 +65,14 @@ func authError(c *gin.Context, err error) {
 		common.Fail(c, 401, 11002, err.Error())
 	case errors.Is(err, service.ErrPassword):
 		common.Fail(c, 400, 11003, err.Error())
+	case errors.Is(err, service.ErrUsername):
+		common.Fail(c, 400, 11005, err.Error())
+	case errors.Is(err, service.ErrAdminExists):
+		common.Fail(c, 409, 11006, err.Error())
+	case errors.Is(err, service.ErrAdminNotFound):
+		common.Fail(c, 404, 11007, err.Error())
+	case errors.Is(err, service.ErrLastAdmin):
+		common.Fail(c, 409, 11008, err.Error())
 	default:
 		common.InternalError(c, err)
 	}
@@ -129,4 +137,43 @@ func (h *AuthHandler) ChangePassword(c *gin.Context) {
 	}
 	h.setCookie(c, "", -1)
 	common.OK(c, gin.H{})
+}
+
+func (h *AuthHandler) ListAdmins(c *gin.Context) {
+	admins, err := h.auth.ListAdmins(c.Request.Context())
+	if err != nil {
+		authError(c, err)
+		return
+	}
+	common.OK(c, admins)
+}
+
+func (h *AuthHandler) CreateAdmin(c *gin.Context) {
+	var input struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+	}
+	if !common.BindJSON(c, &input) {
+		return
+	}
+	if err := h.auth.CreateAdmin(c.Request.Context(), sessionToken(c.Request), input.Username, input.Password); err != nil {
+		authError(c, err)
+		return
+	}
+	common.Created(c, service.Admin{Username: input.Username})
+}
+
+func (h *AuthHandler) DeleteAdmin(c *gin.Context) {
+	var input service.Admin
+	if !common.BindJSON(c, &input) {
+		return
+	}
+	if err := h.auth.DeleteAdmin(c.Request.Context(), sessionToken(c.Request), input.Username); err != nil {
+		authError(c, err)
+		return
+	}
+	if input.Username == c.GetString("username") {
+		h.setCookie(c, "", -1)
+	}
+	common.OK(c, input)
 }

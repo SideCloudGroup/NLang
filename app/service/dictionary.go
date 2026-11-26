@@ -108,6 +108,48 @@ func (s *DictionaryService) Create(ctx context.Context, abbr, value string) (mod
 	return entry, dictionaryWriteError(err)
 }
 
+func (s *DictionaryService) CreateWithCandidates(ctx context.Context, abbr, value string) (model.CreateResult, error) {
+	result := model.CreateResult{Candidates: []model.EntryCandidate{}}
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		entry, err := NewDictionaryService(tx).Create(ctx, abbr, value)
+		if err != nil {
+			return err
+		}
+		result.Entry = entry
+		deriver := NewCandidateDeriver(entry)
+		if !deriver.Eligible() {
+			return nil
+		}
+		// Concurrent additions can support each other. Under READ COMMITTED the
+		// second scan sees the first committed entry after acquiring this lock.
+		if err := tx.Exec("SELECT pg_advisory_xact_lock(724280140137)").Error; err != nil {
+			return err
+		}
+		// Eligible meanings consist only of Han characters, so this character
+		// class is literal. Every supporting entry shares at least one of them.
+		rows, err := tx.Model(&model.Entry{}).Select("id, abbr, value").
+			Where("id <> ? AND char_length(abbr) = char_length(value) AND value ~ ?", entry.ID, "["+entry.Value+"]").
+			Order("id").Rows()
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var source model.Entry
+			if err := rows.Scan(&source.ID, &source.Abbr, &source.Value); err != nil {
+				return err
+			}
+			deriver.Add(source)
+		}
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		result.Candidates = deriver.Candidates()
+		return nil
+	})
+	return result, err
+}
+
 func (s *DictionaryService) Update(ctx context.Context, id int64, abbr, value string) (model.Entry, error) {
 	if id <= 0 {
 		return model.Entry{}, fmt.Errorf("%w：词条 ID 应为正整数", ErrInvalid)

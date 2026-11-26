@@ -43,6 +43,9 @@ func RegisterRoutes(server *chttp.Server, dao *cdao.DAO, dictionary *api.Diction
 	v1.POST("/dictionary/segment", dictionary.Segment)
 
 	admin := v1.Group("", auth.Require)
+	admin.GET("/admins", auth.ListAdmins)
+	admin.POST("/admins/create", auth.CreateAdmin)
+	admin.POST("/admins/delete", auth.DeleteAdmin)
 	admin.GET("/auth/session", auth.Session)
 	admin.POST("/auth/logout", auth.Logout)
 	admin.POST("/auth/change_password", auth.ChangePassword)

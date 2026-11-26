@@ -7,7 +7,7 @@ services:
     environment:
       PGHOST: postgres
       PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
-      NLANG_ADMIN_PASSWORD: ${NLANG_ADMIN_PASSWORD:-}
+      NLANG_ADMIN_PASSWORD:
       NLANG_COOKIE_SECURE: "${NLANG_COOKIE_SECURE:-false}"
     depends_on:
       postgres:

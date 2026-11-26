@@ -1,4 +1,6 @@
 import { ApiError, element, errorText, request } from "./api.js";
+import { candidatePanel } from "./admin-candidates.js";
+import { setupAccounts } from "./admin-accounts.js";
 
 const byId = id => document.getElementById(id);
 const login = byId("login-view");
@@ -15,6 +17,7 @@ let filter = "";
 let selected = null;
 let listRequest;
 let loadingList = false;
+let currentUsername = "";
 
 function message(node, text, isError = false) {
   node.textContent = text;
@@ -23,6 +26,9 @@ function message(node, text, isError = false) {
 }
 
 function showLogin(reason = "") {
+  candidates.reset();
+  currentUsername = "";
+  if (byId("accounts-dialog").open) byId("accounts-dialog").close();
   listRequest?.abort();
   loadingList = false;
   entries.replaceChildren();
@@ -121,6 +127,8 @@ async function loadEntries(feedback = "") {
 }
 
 function showManager(user) {
+  candidates.reset();
+  currentUsername = user.username;
   status.hidden = true;
   login.hidden = true;
   manage.hidden = false;
@@ -253,6 +261,8 @@ byId("password-form").addEventListener("submit", event => {
   });
 });
 
+const candidates = candidatePanel(byId("candidate-panel"), hasExpired, loadEntries);
+
 byId("entry-form").addEventListener("submit", event => {
   event.preventDefault();
   const abbr = byId("entry-abbr").value.trim();
@@ -262,11 +272,12 @@ byId("entry-form").addEventListener("submit", event => {
     return;
   }
   saveDialog(editor, byId("entry-error"), async () => {
-    const entry = selected;
-    const body = { abbr, value };
-    if (entry) body.id = entry.id;
-    await request("dictionary/" + (entry ? "update" : "create"), { body });
-    return entry ? "已保存更改" : "已新增词条";
+    if (selected) {
+      await request("dictionary/update", { body: { id: selected.id, abbr, value } });
+      return "已保存更改";
+    }
+    await candidates.create({ abbr, value });
+    return "已新增词条";
   });
 });
 byId("delete-form").addEventListener("submit", event => {
@@ -277,6 +288,7 @@ byId("delete-form").addEventListener("submit", event => {
   });
 });
 
+setupAccounts(() => currentUsername, hasExpired, showLogin);
 checkSession();
 window.addEventListener("pageshow", event => {
   if (!event.persisted) return;

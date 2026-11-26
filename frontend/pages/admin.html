@@ -13,6 +13,7 @@
   <div class="manage-heading">
     <div><h1>词条管理<span class="title-stop" aria-hidden="true">.</span></h1><p class="lede" id="signed-in"></p></div>
     <div class="account-actions">
+      <button type="button" class="text-button" id="manage-accounts">管理员管理</button>
       <button type="button" class="text-button" id="change-password">修改密码</button>
       <button type="button" class="secondary" id="logout">退出登录</button>
     </div>
@@ -22,6 +23,11 @@
       <h2 id="entries-title">词条列表</h2>
       <button type="button" class="primary" id="add-entry"><span aria-hidden="true">＋</span> 新增词条</button>
     </div>
+    <section class="candidate-panel panel" id="candidate-panel" aria-labelledby="candidate-title" hidden>
+      <h3 id="candidate-title">候选词</h3>
+      <p class="form-message" role="status"></p>
+      <ul class="candidate-list"></ul>
+    </section>
     <form class="filter-form" id="filter-form" role="search" aria-label="筛选词条">
       <label class="sr-only" for="filter">按缩写或释义筛选</label>
       <input id="filter" type="search" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="按缩写或释义筛选">
@@ -37,6 +43,21 @@
     </div>
   </section>
 </section>
+<dialog id="accounts-dialog" aria-labelledby="accounts-title">
+  <header class="account-dialog-heading">
+    <h2 id="accounts-title">管理员管理</h2>
+    <button type="button" class="text-button" data-close>关闭</button>
+  </header>
+  <ul id="accounts-list" class="accounts-list" aria-label="管理员列表"></ul>
+  <p id="accounts-status" class="form-message" role="status"></p>
+  <form id="account-create-form">
+    <h3>新增管理员</h3>
+    <div class="field"><label for="account-name">用户名</label><input id="account-name" required autocomplete="off" autocapitalize="none" spellcheck="false"></div>
+    <div class="field"><label for="account-password">初始密码</label><input id="account-password" type="password" required autocomplete="new-password" aria-describedby="account-password-help"></div>
+    <p id="account-password-help" class="small-meta">密码长度为 12–72 个 UTF-8 字节。</p>
+    <button type="submit" class="primary">添加管理员</button>
+  </form>
+</dialog>
 <dialog id="password-dialog" aria-labelledby="password-title">
   <form id="password-form">
     <h2 id="password-title">修改密码</h2>
