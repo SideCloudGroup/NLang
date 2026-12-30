@@ -20,6 +20,23 @@ docker compose ps
 
 打开 [查询页](http://localhost:13792/)，或到 [管理后台](http://localhost:13792/admin/) 用 `admin` 登录。新词库从空库开始，可在后台依次录入上面的三个词条并试查。数据保存在 Compose 的 `nlang-db` 卷中。
 
+## 嵌入其他网站
+
+可将独立检索小组件嵌入其他网站。将下面的 `src` 替换为 NLang 服务可公开访问的地址：
+
+```html
+<iframe
+  src="https://your-nlang-host/widget/"
+  title="NLang 缩写检索"
+  width="100%"
+  height="420"
+  style="border: 0"
+  loading="lazy"
+></iframe>
+```
+
+小组件在 iframe 内向 NLang 自身 API 发起查询，不需要在宿主网站配置跨域请求。部署时请确保 iframe 地址可由访客访问。
+
 首次启动会执行数据库迁移。管理员表为空时，服务用 `NLANG_ADMIN_PASSWORD` 创建 `admin`。建号后可从 `.env` 移除该变量，已有管理员的登录和服务重启均使用数据库中的密码。在 HTTPS 入口后部署时，设置 `NLANG_COOKIE_SECURE=true` 并重新创建应用容器。浏览器会话使用 HttpOnly Cookie，有效期 24 小时。
 
 后台的「管理员管理」对所有管理员开放。每位管理员都可以添加或删除账号，系统至少保留一个管理员。每个人可在后台修改自己的密码。删除账号或修改密码会撤销该账号的浏览器会话和 API 令牌。

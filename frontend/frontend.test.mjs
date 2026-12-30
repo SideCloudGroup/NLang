@@ -19,13 +19,17 @@ test("build versions both pages and their module graphs when only a transitive d
   async function build() {
     await promisify(execFile)(process.execPath, [join(root, "build.mjs")]);
     const admin = await built("admin/index.html");
+    const widget = await built("widget/index.html");
     const version = admin.match(/src="\/assets\/([a-f0-9]{64})\/admin\.js"/)?.[1];
     assert.ok(version, "admin page must reference a versioned module");
     const prefix = "/assets/" + version + "/";
     const search = await built("index.html");
     assert.ok(search.includes('src="' + prefix + 'search.js"'));
+    assert.ok(widget.includes('src="' + prefix + 'widget.js"'));
+    assert.ok(widget.includes('<body class="embed-widget">'));
     for (const html of [admin, search]) assert.ok(html.includes('href="' + prefix + 'styles.css"'));
-    for (const name of ["admin.js", "search.js", "admin-accounts.js", "api.js", "styles.css"]) {
+    assert.ok(widget.includes('href="' + prefix + 'styles.css"'));
+    for (const name of ["admin.js", "search.js", "widget.js", "admin-accounts.js", "api.js", "styles.css"]) {
       const original = await readFile(join(root, "assets", name), "utf8");
       assert.equal(await built(prefix + name), original);
       assert.equal(await built("assets/" + name), original, "legacy URL must remain available");
@@ -42,7 +46,7 @@ test("build versions both pages and their module graphs when only a transitive d
 
 test("public and admin pages reference existing controls and assets", async () => {
   const layout = await read("./layout.html");
-  for (const page of ["search", "admin"]) {
+  for (const page of ["search", "admin", "widget"]) {
     const html = layout.replace("{{content}}", await read("./pages/" + page + ".html"))
       .replace("{{script}}", page);
     const script = await read("./assets/" + page + ".js");
@@ -58,6 +62,15 @@ test("public and admin pages reference existing controls and assets", async () =
       assert.ok((await read("." + match[1])).length > 0, "missing static asset " + match[1]);
     }
   }
+});
+
+test("embed widget provides the requested search controls", async () => {
+  const page = await read("./pages/widget.html");
+  assert.match(page, /placeholder="检索缩写\.\.\."/);
+  assert.match(page, /id="widget-query"/);
+  assert.match(page, /id="widget-form"/);
+  assert.match(page, /id="widget-result-content"/);
+  assert.match(await read("./assets/widget.js"), /dictionary\/segment/);
 });
 
 test("lookup reads the API envelope and sends the session cookie on the same origin", async t => {

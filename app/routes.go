@@ -71,7 +71,7 @@ func RegisterRoutes(server *chttp.Server, dao *cdao.DAO, dictionary *api.Diction
 		}
 		fileServer.ServeHTTP(c.Writer, c.Request)
 	}
-	for _, path := range []string{"/", "/admin/", "/assets/*file"} {
+	for _, path := range []string{"/", "/admin/", "/widget/", "/assets/*file"} {
 		router.GET(path, static)
 		router.HEAD(path, static)
 	}
