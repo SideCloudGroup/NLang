@@ -7,8 +7,9 @@ const root = dirname(fileURLToPath(import.meta.url));
 const output = join(root, "dist");
 const layout = await readFile(join(root, "layout.html"), "utf8");
 const pages = [
-  { file: "search", directory: "", title: "缩写查询" },
-  { file: "admin", directory: "admin", title: "管理后台" }
+  { file: "search", directory: "", title: "缩写查询", bodyClass: "" },
+  { file: "admin", directory: "admin", title: "管理后台", bodyClass: "" },
+  { file: "widget", directory: "widget", title: "缩写检索", bodyClass: "embed-widget" }
 ];
 
 const assetRoot = join(root, "assets");
@@ -37,6 +38,7 @@ for (const page of pages) {
   const html = layout
     .replace("{{title}}", page.title)
     .replace("{{script}}", page.file)
+    .replace("{{body-class}}", page.bodyClass)
     .replace("{{search-current}}", page.file === "search" ? 'aria-current="page"' : "")
     .replace("{{admin-current}}", page.file === "admin" ? 'aria-current="page"' : "")
     .replace("{{content}}", () => content)

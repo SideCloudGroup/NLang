@@ -1,0 +1,17 @@
+<section class="widget-search" aria-labelledby="widget-title">
+  <h1 id="widget-title">缩写检索</h1>
+  <form id="widget-form" class="search-form" role="search">
+    <label class="sr-only" for="widget-query">待查询的缩写</label>
+    <input type="search" id="widget-query" name="q" placeholder="检索缩写..." required autocomplete="off" autocapitalize="none" spellcheck="false">
+    <button class="primary search-submit" type="submit">搜索</button>
+  </form>
+  <section id="widget-results" aria-labelledby="widget-results-title" aria-busy="false">
+    <div class="section-heading">
+      <h2 id="widget-results-title">查询结果</h2>
+      <span class="small-meta" id="widget-summary" role="status"></span>
+    </div>
+    <div id="widget-result-content">
+      <p class="empty widget-empty">输入缩写后查看匹配结果。</p>
+    </div>
+  </section>
+</section>
